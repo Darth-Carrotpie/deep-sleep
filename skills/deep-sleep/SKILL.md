@@ -68,7 +68,7 @@ research skills.
    must not redo an earlier module's item; add `depends_on` instead.
 3. **Close the draft.** When any item will change wiki pages, add a final item that
    appends one `maintenance` entry to `wiki/log.md` (mode `append`), depending on the
-   others. Stage every ready item's new content under `$Run/staged/<ID>/<path>`.
+   others, and naming the item IDs so the log reads without the report. Stage every ready item's new content under `$Run/staged/<ID>/<path>`.
 4. **Freeze and present.** `python $Helper propose --root $Root --draft $Run/draft.json --out $Run/proposal.json`
    prints the proposal hash and an approval checklist. Show the human: measured
    scope, key findings, the checklist, and diffs (`python $Helper diff ...`) for the

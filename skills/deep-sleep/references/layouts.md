@@ -32,17 +32,21 @@ knowledge, and does not change `Updated`.
 ```markdown
 # S04 Next-Session Prompt
 
-> Retired: 2026-11-25 — consumed; superseded by [S04 outcome](2026-11-03-s04-workbook-authoring.md#outcome)
 > Sources: ... (unchanged)
+> Updated: ... (unchanged)
 
-> **Historical.** This prompt was used to start S04 and must not be followed.
-> Start from the [planning index](index.md).
+> **Status: Retired** (2026-11-25). Consumed: S04 is accepted and closed, see its
+> [outcome](2026-11-03-s04-workbook-authoring.md#outcome). Do not follow this prompt;
+> start from the [planning index](index.md).
 
 <original body, unchanged>
 ```
 
-The index row moves to a historical lane (for example Retired or Closed) through an
-`index` write, keeping its summary prefixed `[Retired]`.
+Use one `Status:` block, not a new header field or a separate banner: the wiki
+evidence checker skips `> **Status:` lines, while other blockquote text and dates
+become fidelity suspects. The helper recognises `Status: Retired` in a page's
+opening. Keep the index row in place (or move it to a historical lane) and prefix
+its summary with `[Retired]`.
 
 ## Index lanes
 

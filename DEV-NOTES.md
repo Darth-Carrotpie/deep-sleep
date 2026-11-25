@@ -41,6 +41,11 @@ Found in the first project audited; Deep Sleep reports them and changes nothing:
 - Anchors use GitHub-style slugs.
 - Graph freshness needs `handoff-audit.json` input hashes; without them it is `unknown`.
 - Memory staleness is judgement: the helper checks structure only.
+- `vanished` misses a removed line whose text survives in another changed file
+  (shared boilerplate across pages). Sampled hunk review covers that gap.
+- The llm-wiki `wiki_index.py` refuses a global index that holds external URL rows
+  ("expected a relative article path"). Such an index needs a hash-checked
+  `replace` item instead of `index` mode until the wiki helper accepts them.
 
 ## Upstream dependency
 

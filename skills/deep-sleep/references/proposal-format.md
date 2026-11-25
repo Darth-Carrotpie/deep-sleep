@@ -45,10 +45,13 @@ new proposal file, which invalidates any approval of the old one.
 | `append` | a canonical log | one entry | `wiki_log.py --entry-file` |
 | `rotate` | a canonical log and its new `log-sealed-<date>.md` | none; add `rotate_before` | `wiki_log.py --rotate` |
 | `native` | a generated-output folder (ends with `/`) | none; add `command` | the human-visible native command |
+| `remove` | superseded tooling or files the human asked to remove; never raw, logs, indexes or segments | none | `sleep.py apply` (hash-checked) |
 
 - `evidence` (text) and `evidence_files` (hashed sources): a frozen item fails the
   gate if any evidence file changes before approval is applied.
 - `depends_on`: IDs that must be approved and applied first.
+- `rollback`: name any commit that must be reverted together with this one, such as
+  a removal of a path the report later recreates (`wiki/sleep/index.md`).
 - Two selected items may not `replace` the same file: combine them.
 
 ## Approval

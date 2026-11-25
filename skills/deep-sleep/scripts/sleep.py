@@ -42,6 +42,7 @@ META = re.compile(r"^>\s*(Updated|Archived|Plan status|Retired|Audit|Raw|Sources
 HEADING = re.compile(r"^(#{1,6}) +(.+?)(?: +#+)? *$")
 ENTRY = re.compile(r"^## \[(\d{4}-\d{2}-\d{2})\] (\S+)(.*)$", re.M)
 SEAL = re.compile(r"^- Sealed before (\d{4}-\d{2}-\d{2}): .*<!-- wiki-log-seal sha256:([0-9a-f]{64}) -->$", re.M)
+RETIRED = re.compile(r"(?m)^> \*\*Status: Retired\*\*")
 OUTDATED = re.compile(r"(?m)^> \*\*Status: (?:Outdated|Superseded)[^\n]*(?:\n>[^\n]*)*")
 HISTORY_HEAD = re.compile(r"checkpoint|history|change record|^changes\b|superseded|outdated", re.I)
 STALE = re.compile(r"\b(pending|awaiting|ready for (?:review|implementation|acceptance)|to be recorded|"
@@ -54,7 +55,7 @@ STOP = set("about above after again against because before being below between c
            "further having itself other should their there these those through under until where which "
            "while would remain remains recorded current pending updated sources local exact explicit "
            "within without separate existing approved review".split())
-MODES = {"replace", "create", "index", "append", "rotate", "native"}
+MODES = {"replace", "create", "index", "append", "rotate", "native", "remove"}
 
 
 # ---------------------------------------------------------------- utilities
@@ -63,7 +64,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def seal_digest(data):
+def lf_digest(data):
     return digest(data.replace(b"\r\n", b"\n"))
 
 
@@ -170,7 +171,7 @@ def analyse_page(name, text):
         kind = "sleep"
     elif stem == "index.md":
         kind = "index"
-    elif "Retired" in meta:
+    elif "Retired" in meta or RETIRED.search("\n".join(body[:opening_end])):
         kind = "retired"
     elif "Plan status" in meta:
         kind = "plan-closed" if CLOSED_PLAN.match(meta["Plan status"]) else "plan-open"
@@ -263,7 +264,7 @@ def analyse_logs(root, files, as_of, keep_days):
         for found in SEAL.finditer(text.split("\n## [", 1)[0]):
             segment = f"{folder}/log-sealed-{found.group(1)}.md"
             path = inside(root, segment)
-            actual = seal_digest(path.read_bytes()) if path.is_file() else None
+            actual = lf_digest(path.read_bytes()) if path.is_file() else None
             seals.append({"cutoff": found.group(1), "segment": segment, "ok": actual == found.group(2)})
         sealed_entries = []
         for seal in seals:
@@ -420,7 +421,7 @@ def scan(root, as_of, excludes=(), graph_paths=(), memory=None, since=None, keep
     files, pages, links = {}, {}, []
     for name in names:
         data = inside(root, name).read_bytes()
-        files[name] = {"sha256": digest(data), "bytes": len(data)}
+        files[name] = {"sha256": lf_digest(data), "bytes": len(data)}
         if name.startswith("wiki/") and name.endswith(".md"):
             text = data.decode("utf-8-sig")
             pages[name] = analyse_page(name, text)
@@ -656,8 +657,8 @@ def freeze(root, run, draft):
         if item["state"] not in {"ready", "candidate"}:
             raise ValueError(f"{item_id}: state is ready or candidate")
         writes = item.get("writes") or {}
-        if item["state"] == "ready" and not writes:
-            raise ValueError(f"{item_id}: a ready item names its exact writes")
+        if item["state"] == "ready" and not writes and not item.get("outside_repo"):
+            raise ValueError(f"{item_id}: a ready item names its exact writes (or is outside_repo)")
         item["preconditions"], item["staged"] = {}, {}
         for name, mode in writes.items():
             if mode not in MODES:
@@ -677,7 +678,9 @@ def freeze(root, run, draft):
                 raise ValueError(f"{item_id}: canonical logs change only by append or rotate")
             if mode == "rotate" and name in LOGS and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", item.get("rotate_before", "")):
                 raise ValueError(f"{item_id}: rotate needs rotate_before YYYY-MM-DD")
-            item["preconditions"][name] = digest(path.read_bytes()) if path.is_file() else None
+            item["preconditions"][name] = lf_digest(path.read_bytes()) if path.is_file() else None
+            if mode == "remove" and (name in LOGS or name in INDEXES):
+                raise ValueError(f"{item_id}: canonical logs and indexes are never removed")
             if mode == "create" or (mode == "rotate" and SEGMENT.match(name)):
                 if path.exists():
                     raise ValueError(f"{item_id}: {name} already exists")
@@ -687,13 +690,13 @@ def freeze(root, run, draft):
                 staged = staged_path(run, item_id, name)
                 if not staged.is_file():
                     raise ValueError(f"{item_id}: stage the new content at {staged}")
-                item["staged"][name] = digest(staged.read_bytes())
+                item["staged"][name] = lf_digest(staged.read_bytes())
             if mode == "index" and item["state"] == "ready":
                 base = Path(run) / "base" / item_id / name
                 base.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, base)
         for name in item.get("evidence_files", []):
-            item["preconditions"].setdefault(name, digest(inside(root, name).read_bytes()))
+            item["preconditions"].setdefault(name, lf_digest(inside(root, name).read_bytes()))
     return draft
 
 
@@ -732,17 +735,17 @@ def gate(root, proposal_path, approval_path, selected):
                 continue
             path = inside(root, name)
             expected = item["preconditions"].get(name)
-            actual = digest(path.read_bytes()) if path.is_file() else None
-            if mode in {"replace", "create"} and actual != expected:
+            actual = lf_digest(path.read_bytes()) if path.is_file() else None
+            if mode in {"replace", "create", "remove"} and actual != expected:
                 raise ValueError(f"{item_id}: changed since review: {name}")
-            if mode in {"replace", "create"}:
+            if mode in {"replace", "create", "remove"}:
                 if name in exclusive:
                     raise ValueError(f"{item_id}: {name} is also written by {exclusive[name]}; combine them")
                 exclusive[name] = item_id
             if mode == "rotate" and SEGMENT.match(name) and path.exists():
                 raise ValueError(f"{item_id}: {name} already exists")
             staged = item.get("staged", {}).get(name)
-            if staged and digest(staged_path(run, item_id, name).read_bytes()) != staged:
+            if staged and lf_digest(staged_path(run, item_id, name).read_bytes()) != staged:
                 raise ValueError(f"{item_id}: staged content changed after the proposal was frozen")
             if (root / ".git").exists() and git(root, "status", "--porcelain", "--", name).strip() \
                     and mode != "create":
@@ -750,7 +753,7 @@ def gate(root, proposal_path, approval_path, selected):
         for name, expected in item["preconditions"].items():
             if name not in item["writes"]:
                 path = inside(root, name)
-                if (digest(path.read_bytes()) if path.is_file() else None) != expected:
+                if (lf_digest(path.read_bytes()) if path.is_file() else None) != expected:
                     raise ValueError(f"{item_id}: evidence changed since review: {name}")
     return {"selected": selected, "notice": "Consistency only: check in the conversation that a human sent the approval."}
 
@@ -770,6 +773,8 @@ def apply(root, proposal_path, approval_path, selected, wiki_scripts=None):
     run, report = Path(proposal_path).parent, []
     for item_id in selected:
         item, done, manual = items[item_id], [], []
+        if item.get("outside_repo"):
+            manual.append(f"outside the repository, by hand: {item['change']}")
         for name, mode in item["writes"].items():
             planning = ["--planning"] if name.startswith("wiki/planning/") else []
             if mode in {"replace", "create"}:
@@ -780,6 +785,10 @@ def apply(root, proposal_path, approval_path, selected, wiki_scripts=None):
                 continue  # created by the log rotation below
             if mode == "native":
                 manual.append(item["command"])
+                continue
+            if mode == "remove":
+                inside(root, name).unlink()
+                done.append(name)
                 continue
             script = {"index": "wiki_index.py", "append": "wiki_log.py", "rotate": "wiki_log.py"}[mode]
             args = {"index": ["--base-file", str(run / "base" / item_id / name),
@@ -797,8 +806,10 @@ def apply(root, proposal_path, approval_path, selected, wiki_scripts=None):
             done.append(name)
             if mode == "rotate":
                 done += [n for n in item["writes"] if SEGMENT.match(n)]
+        paths = " ".join(done)
         report.append({"id": item_id, "written": done, "run_yourself": manual,
-                       "commit": f'git add -- {" ".join(done)} && git commit -m "sleep({item_id}): {item["title"]}"'})
+                       "commit": f'git add -- {paths} && git commit -m "sleep({item_id}): {item["title"]}" -- {paths}'
+                       if done else None})
     return report
 
 

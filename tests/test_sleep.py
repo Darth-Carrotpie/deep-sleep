@@ -140,7 +140,10 @@ class SleepTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "staged content changed"):
             sleep.gate(self.root, proposal, approval, ["DS-01"])
         staged.write_text("# B\n", encoding="utf-8", newline="\n")
-        (self.root / "wiki/topic/b.md").write_text("# edited meanwhile\n", encoding="utf-8")
+        target = self.root / "wiki/topic/b.md"
+        target.write_bytes(target.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        sleep.gate(self.root, proposal, approval, ["DS-01"])  # a CRLF checkout is not drift
+        target.write_text("# edited meanwhile\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "changed since review"):
             sleep.gate(self.root, proposal, approval, ["DS-01"])
         proposal.write_text(proposal.read_text(encoding="utf-8") + " ", encoding="utf-8")
@@ -154,6 +157,10 @@ class SleepTest(unittest.TestCase):
             with self.subTest(writes=writes):
                 with self.assertRaises(ValueError):
                     sleep.freeze(self.root, self.run_dir, {"items": [self.item(writes=writes)]})
+        external = sleep.freeze(self.root, self.run_dir, {"items": [self.item(writes={}, outside_repo=True)]})
+        self.assertEqual(external["items"][0]["writes"], {})
+        with self.assertRaises(ValueError):
+            sleep.freeze(self.root, self.run_dir, {"items": [self.item(writes={})]})
         candidate = sleep.freeze(self.root, self.run_dir, {"items": [self.item(state="candidate", writes={})]})
         self.assertEqual(candidate["items"][0]["preconditions"], {})
 
@@ -220,6 +227,12 @@ class SleepTest(unittest.TestCase):
         self.assertEqual(report[0]["run_yourself"], ["graphify update ."])
         with self.assertRaises(ValueError):
             sleep.freeze(self.root, self.run_dir, {"items": [self.item("DS-02", {"wiki/": "native"}, command="x")]})
+        removal = self.frozen([self.item("DS-03", {"wiki/topic/c.md": "remove"})])
+        sleep.apply(self.root, removal, self.approve(removal, ["DS-03"]), ["DS-03"])
+        self.assertFalse((self.root / "wiki/topic/c.md").exists())
+        for protected in ("wiki/log.md", "wiki/index.md", "raw/t/source.md"):
+            with self.assertRaises(ValueError):
+                sleep.freeze(self.root, self.run_dir, {"items": [self.item("DS-04", {protected: "remove"})]})
 
     def test_cli_init_scan_show_and_logview(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

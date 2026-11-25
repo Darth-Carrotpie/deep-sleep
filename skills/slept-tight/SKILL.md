@@ -19,7 +19,9 @@ Evaluator steps (read-only; one output file, `$Run/evaluation.md`):
      `wiki/sleep/` report file.
    - `python $Helper scan` in the worktree into `$Run/eval-after.json` (same
      exclusions as the run), then `compare --before $Run/before.json --after $Run/eval-after.json --allow <approved writes and wiki/sleep/ files>`:
-     no unexpected files, no lost log entries, no bad seals.
+     no unexpected files, no lost log entries, no bad seals. If the run's working
+     tree held uncommitted files or line-ending conversion, also scan a clean
+     worktree at `<base>` and compare the two worktrees; judge only `git diff` paths.
    - Evidence checker and `wiki_log.py --verify` in the worktree: no new errors.
 3. **Fidelity.** `python $Helper vanished --root $Root --base <base> --head sleep/<date>`
    lists removed lines found nowhere in the result. Each must be explained by an

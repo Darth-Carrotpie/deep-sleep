@@ -13,7 +13,8 @@ Memory edits are sleep items like any other. The memory folder is outside the
 repository, so these items are applied directly (not on the sleep branch) after
 approval, and the report lists them. Mode `replace`/`create` does not apply outside
 `$Root`: describe the exact edit in `change`, keep `writes` empty, set `state:
-ready`, and apply it by hand after approval, quoting it in the report.
+ready` and `outside_repo: true`. `apply` lists it for manual application; apply it
+by hand after approval and quote it in the report.
 
 The Deep Sleep journal lives here too: `deep-sleep-journal.md`, results only. See
 [the journal template](../../templates/journal.md).
