@@ -1,0 +1,7 @@
+{
+  "name": "deep-sleep",
+  "owner": { "name": "Darth-Carrotpie" },
+  "plugins": [
+    { "name": "deep-sleep", "source": "./", "description": "Gated deep-sleep maintenance for recorded project knowledge (LLM wiki, Graphify, agent memory)" }
+  ]
+}

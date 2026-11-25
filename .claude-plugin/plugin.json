@@ -1,0 +1,5 @@
+{
+  "name": "deep-sleep",
+  "description": "Deep Sleep: audit, consolidate and prune a project's recorded knowledge (LLM wiki, Graphify graph, agent memory); apply only human-approved changes on a sleep branch; evaluate with slept-tight.",
+  "author": { "name": "Darth-Carrotpie" }
+}

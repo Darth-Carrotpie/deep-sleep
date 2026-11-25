@@ -1,0 +1,7 @@
+{
+  "proposal_sha256": "the SHA-256 printed by `sleep.py propose` for the proposal the human saw",
+  "human_message": "the human's exact words, quoted from the conversation",
+  "recorded_at": "human-local date and time of that message",
+  "approved_ids": ["DS-01"],
+  "rejected": {"DS-02": "the human's reason, if given"}
+}
